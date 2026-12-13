@@ -207,8 +207,19 @@ details.how{margin-top:28px; font-size:12.5px; color:var(--muted)} details.how s
 .empty{padding:30px; text-align:center; color:var(--muted); border:1px dashed var(--rule); border-radius:12px}
 
 @media (max-width:1150px){ .kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
+/* phones: the section links become one full-width row under the title that scrolls sideways */
 @media (max-width:760px){
-  .wrap{padding:0 14px} .jump{display:none} .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .board,.mix{grid-template-columns:1fr}
+  .topin{gap:8px 12px}
+  .tools{order:1; margin-left:0; flex:1 0 100%; flex-wrap:nowrap; gap:6px}
+  .tools .save{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .tools .btn{flex:none; min-height:36px; padding:0 10px}
+  .jump{order:2; flex:1 0 100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; margin:0 -6px; gap:4px}
+  .jump::-webkit-scrollbar{display:none}
+  .jump a{flex:none; white-space:nowrap; display:inline-flex; align-items:center; border:1px solid var(--rule); font-size:14px; padding:0 12px; min-height:36px}
+  .jump a.on{background:var(--accent-soft); color:var(--accent); border-color:var(--accent)}
+}
+@media (max-width:760px){
+  .wrap{padding:0 14px} .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .board,.mix{grid-template-columns:1fr}
   .drawer{padding:14px 14px 48px} .form{grid-template-columns:1fr} .parts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .trade{grid-template-columns:repeat(2,minmax(0,1fr))} .sheet{max-height:none} .head h1{font-size:22px} }
 
