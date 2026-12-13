@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ICICI Live Book</title>
+<meta name="referrer" content="no-referrer">
+<script>
+// Opened as a file (double-clicking index.html)? The book only works through its server: go there.
+
+try{ if(localStorage.getItem('iclb.theme')==='light') document.documentElement.setAttribute('data-theme','light'); }catch(e){}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="book.css">
+</head>
+<body>
+<header class="top"><div class="wrap topin">
+  <div class="brand"><span class="logo" aria-hidden="true">₹</span><div><div class="bt">ICICI Live Book</div><div class="bs">Firm portfolio · direct equity</div></div></div>
+  <nav class="jump" aria-label="Sections"><a href="#s-today">Today</a><a href="#s-sheet">Live sheet</a><a href="#s-thesis">Thesis</a><a href="#s-score">Scorecard</a><a href="#s-mix">Mix</a><a href="#s-watch">Watchlist</a></nav>
+  <div class="tools" id="tools"></div>
+</div>
+<div class="tape-row"><div class="wrap"><div class="tape" id="tape" role="region" aria-label="Market indices, live"></div></div></div>
+</header>
+<main class="wrap" id="app"><p class="dim" style="padding:40px 0">Opening the book…</p></main>
+<footer class="wrap foot" id="foot"></footer>
+<div id="lock" style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0f1115;color:#e8e8ea;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
+<form id="lockf" style="width:min(340px,88vw);background:#181b21;border:1px solid #2a2e36;border-radius:12px;padding:24px">
+<div style="font-size:20px;font-weight:600">ICICI Live Book</div><div style="color:#9aa0aa;font-size:14px;margin:2px 0 16px">Phone copy (read-only)</div>
+<label for="pw" style="display:block;font-size:13px;color:#9aa0aa;margin-bottom:4px">Password</label>
+<input id="pw" type="password" autocomplete="current-password" required style="box-sizing:border-box;width:100%;padding:11px 12px;font-size:16px;border-radius:8px;border:1px solid #2a2e36;background:#0f1115;color:#e8e8ea">
+<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:#9aa0aa;margin-top:12px"><input id="rem" type="checkbox" checked> Remember on this phone</label>
+<button style="width:100%;margin-top:16px;padding:12px;font-size:16px;border:0;border-radius:8px;background:#3b82f6;color:#fff">Open</button>
+<div id="lerr" style="color:#f87171;font-size:14px;margin-top:12px"></div></form></div>
+<script>
+(function(){
+"use strict";
+function b64(s){ var b = atob(s), u = new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i] = b.charCodeAt(i); return u; }
+function ub64(u){ var s = ''; u = new Uint8Array(u); for(var i=0;i<u.length;i++) s += String.fromCharCode(u[i]); return btoa(s); }
+var lock = document.getElementById('lock'), err = document.getElementById('lerr'), enc = null;
+function json(o, st){ return Promise.resolve(new Response(JSON.stringify(o), {status: st||200, headers: {'Content-Type': 'application/json'}})); }
+async function derive(pw){
+  var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt:b64(enc.salt), iterations:enc.iters, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, true, ['decrypt']);
+}
+async function openWith(key){
+  var pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(enc.iv)}, key, b64(enc.ct));
+  var txt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(txt);
+}
+function start(snap){
+  var d = snap.data; d.readonly = true;
+  window.ICLB_SNAPSHOT = {at: snap.at};
+  window.fetch = function(u){
+    u = String(u && u.url || u);
+    if(u.indexOf('/api/data') === 0) return json(d);
+    if(u.indexOf('/api/status') === 0) return json({stamp: d.stamp, refresh: {running: false}, lastRefresh: d.lastRefresh});
+    if(u.indexOf('/api/live') === 0) return json(snap.live || {quotes: {}});
+    return json({ok: false, error: 'read-only phone copy'}, 403);
+  };
+  lock.remove();
+  var s = document.createElement('script'); s.src = 'book.js?v=' + encodeURIComponent(snap.at); document.body.appendChild(s);
+}
+async function tryKey(key){ try{ start(await openWith(key)); return true; }catch(e){ return false; } }
+(async function(){
+  try{ enc = await fetch('data.enc?t=' + Date.now(), {cache: 'no-store'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }); }
+  catch(e){ err.textContent = 'Could not load the book (' + e.message + '). Check the connection and reload.'; return; }
+  try{
+    var saved = JSON.parse(localStorage.getItem('iclb.phonekey') || 'null');
+    if(saved && saved.salt === enc.salt){
+      var k = await crypto.subtle.importKey('raw', b64(saved.key), {name:'AES-GCM'}, false, ['decrypt']);
+      if(await tryKey(k)) return;
+      localStorage.removeItem('iclb.phonekey');
+    }
+  }catch(e){}
+  document.getElementById('pw').focus();
+})();
+document.getElementById('lockf').addEventListener('submit', async function(ev){
+  ev.preventDefault(); if(!enc) return; err.textContent = 'Opening…';
+  var key = await derive(document.getElementById('pw').value);
+  try{ var snap = await openWith(key); }catch(e){ err.textContent = 'Wrong password.'; return; }
+  if(document.getElementById('rem').checked){ try{ localStorage.setItem('iclb.phonekey', JSON.stringify({salt: enc.salt, key: ub64(await crypto.subtle.exportKey('raw', key))})); }catch(e){} }
+  start(snap);
+});
+})();
+</script>
+</body>
+</html>
