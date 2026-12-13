@@ -94,6 +94,20 @@ function icon(n){ return '<svg class="ic" viewBox="0 0 24 24" width="16" height=
 function nameBtn(code, name){ return '<button class="lnk strong" data-open="'+esc(code)+'">'+esc(name)+'</button>'; }
 
 /* ---------- state ---------- */
+/* Section links: a jump lands just below the sticky header (taller on phones), and the section in view is marked. */
+(function(){
+  var top = document.querySelector('.top'), nav = document.querySelector('.jump'); if(!top || !nav) return;
+  function pad(){ document.documentElement.style.scrollPaddingTop = (top.offsetHeight + 10) + 'px'; }
+  function mark(){
+    var links = nav.querySelectorAll('a'), y = top.offsetHeight + 24, cur = null;
+    links.forEach(function(a){ var s = document.querySelector(a.getAttribute('href')); if(s && s.getBoundingClientRect().top <= y) cur = a; });
+    links.forEach(function(a){ var on = a === cur; if(a.classList.contains('on') !== on){ a.classList.toggle('on', on); if(on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({left: a.offsetLeft - 24, behavior: 'smooth'}); } });
+  }
+  var t = null; function soon(){ if(!t) t = requestAnimationFrame(function(){ t = null; mark(); }); }
+  window.addEventListener('resize', function(){ pad(); soon(); }); window.addEventListener('scroll', soon, {passive: true});
+  if(window.ResizeObserver) new ResizeObserver(pad).observe(top);
+  pad();
+})();
 var SNAP = window.ICLB_SNAPSHOT || null;   /* set only on the read-only phone copy (engine/publish.py) */
 var D = {}, book = null, live = {}, liveAt = null, liveErr = null, stampNow = null, rf = null;
 var saveState = 'saved', saveTimer = null, openCode = null, lastFocus = null;
