@@ -452,7 +452,7 @@ document.addEventListener('click', function(e){ if(e.target.closest('.tk-pause')
 
 /* ---------- live sheet ---------- */
 var COLS = [
-  {k:'name', l:'Stock'}, {k:'p', l:'Price ₹', n:1}, {k:'avg', l:'Avg cost ₹', n:1, t:'Our average buy price'}, {k:'chg', l:'Today', n:1},
+  {k:'name', l:'Stock'}, {k:'qty', l:'Units', n:1, t:'Number of shares held'}, {k:'p', l:'Price ₹', n:1}, {k:'avg', l:'Avg cost ₹', n:1, t:'Our average buy price'}, {k:'chg', l:'Today', n:1},
   {k:'w', l:'Weight', n:1, t:'Share of the whole ICICI account (REITs, InvITs and ETFs included)'},
   {k:'val', l:'Value ₹ L', g:'pos', n:1},
   {k:'gl', l:'G/L ₹ L', n:1}, {k:'glp', l:'G/L %', n:1},
@@ -490,6 +490,7 @@ function sheet(R){
   list.forEach(function(o){ tv += o.val; tc += o.cost||0; tw += o.w||0; if(num(o.dayPL)) td += o.dayPL; var q = live[o.code];
     h += '<tr data-open="'+o.code+'" class="'+(o.code===openCode?'on':'')+'">'
       + '<td class="sec"><button class="lnk nm" data-open="'+o.code+'">'+esc(o.name)+'</button><span class="code">'+esc(o.code)+' · '+esc(o.sector)+'</span></td>'
+      + '<td class="n">'+IN0.format(o.qty)+'</td>'
       + '<td class="n">'+px(o.p)+(o.src==='live'?'':'<span class="src">'+(o.src==='statement'?'statement':'last close')+'</span>')+'</td>'
       + '<td class="n">'+px(o.avg)+'</td>'
       + '<td class="n">'+spc(o.chg,2)+(q && q.intraday && q.intraday.length>3 ? spark(q.intraday, q.prev, 54, 16) : '')+'</td>'
@@ -503,7 +504,7 @@ function sheet(R){
       + '<td data-g="fund" class="nowrap">'+(o.res?dshort(o.res):'—')+'</td>'
       + '<td>'+(o.call?callPill(o.call)+(o.conv?' <span class="dim small">'+'●'.repeat(o.conv)+'</span>':''):'<span class="dim small">to review</span>')+'</td>'
       + '<td class="n" data-g="plan">'+(num(o.stop)||num(o.target) ? (num(o.stop)?'<span class="down">'+px(o.stop)+'</span>':'—')+' / '+(num(o.target)?'<span class="up">'+px(o.target)+'</span>':'—') : '')+'</td></tr>'; });   // left blank until a plan is set for the stock
-  h += '<tr class="tot"><td>Total ('+list.length+')</td><td></td><td></td><td class="n">'+sL(td)+'</td><td class="n">'+pc(tw,2)+'</td><td class="n" data-g="pos">'+L(tv)+'</td>'
+  h += '<tr class="tot"><td>Total ('+list.length+')</td><td></td><td></td><td></td><td class="n">'+sL(td)+'</td><td class="n">'+pc(tw,2)+'</td><td class="n" data-g="pos">'+L(tv)+'</td>'
     + '<td class="n">'+sL(tv-tc)+'</td><td class="n">'+spc(tc?tv/tc-1:null,1)+'</td><td colspan="13"></td></tr>';
   return h + '</tbody></table></div><p class="sub small">₹ figures in lakh. "last close" marks a price from the latest refresh, shown until the live quote arrives.</p>';
 }
