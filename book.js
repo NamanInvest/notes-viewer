@@ -127,7 +127,8 @@ function positions(){
     var p = P[t.code] || (P[t.code] = {code:t.code, name:t.name||t.code, sector:t.sector||'Other', biz:'', qty:0, cost:0, realised:0, note:'', since:t.d});
     var q = +t.qty, pr = +t.price, ch = +(t.charges||0);
     if(t.side==='Buy'){ p.qty += q; p.cost += q*pr + ch; }
-    else { var avg = p.qty ? p.cost/p.qty : 0, sq = Math.min(q, p.qty); p.realised += sq*(pr-avg) - ch; p.cost -= avg*sq; p.qty -= sq; if(p.qty<=0){ p.qty = 0; p.cost = 0; } }
+    else { var avg = p.qty ? p.cost/p.qty : 0, sq = Math.min(q, p.qty); p.realised += sq*(pr-avg) - ch; p.cost -= avg*sq; p.qty -= sq; if(p.qty<=0){ p.qty = 0; p.cost = 0; }
+      p.sQ = (p.sQ||0) + sq; p.sV = (p.sV||0) + sq*pr; p.sC = (p.sC||0) + avg*sq; p.sCh = (p.sCh||0) + ch; p.sD = t.d; }   // for History
   });
   return P;
 }
@@ -333,7 +334,7 @@ function paint(){
     + col('NEWS', 'Stops and targets hit, watchlist stocks in your buy zone, and big news from the companies\' own exchange filings (last 3 days): deals, management changes, orders, fund-raises, regulator action and expansions.', B.act, 'act')
     + col('Watch today', 'Big moves, 52-week extremes, results due or just out, and new exchange filings. (Press headlines are not used here: news sites can re-date old stories.)', B.watch, 'watch')
     + '</div>';
-  h += sheet(R) + thesisSec(R) + scoreSec(R) + mix(R) + watchlist();
+  h += sheet(R) + thesisSec(R) + scoreSec(R) + mix(R) + watchlist() + history(R);
   var wf = {}, wfoc = document.activeElement && /^w-/.test(document.activeElement.id||'') ? document.activeElement.id : null;
   ['w-sym','w-sec','w-buy','w-why'].forEach(function(id){ var el = $(id); if(el) wf[id] = el.value; });   // the one-minute repaint must not wipe a half-typed idea
   app.innerHTML = h; tools(); tape();
@@ -515,15 +516,18 @@ function sheet(R){
 /* ---------- thesis: why each stock is held (the same thesis / sell-if fields as the stock review) ---------- */
 // Display only: a thesis that already opens with "Exit:" or "Hold:" drops that word, since the EXIT/HOLD tag now leads it
 function thesisBody(t){ var s = String(t).replace(/^\s*(exit|hold)\s*:\s*/i, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+// A stock bought fresh and not yet reviewed (no call, thesis or outlook) stays out of Thesis and Scorecard until it is
+function unreviewed(o){ var r = book.stocks[o.code]||{}; return !r.call && !(r.thesis||'').trim() && !r.outlook; }
+function notYet(R){ var u = R.rows.filter(unreviewed); return u.length ? ' Not yet reviewed, so not listed: '+u.map(function(o){ return esc(o.name); }).join(', ')+'.' : ''; }
 function thesisSec(R){
-  var rows = R.rows.slice().sort(function(a, b){ return a.name.localeCompare(b.name); });
+  var rows = R.rows.slice().sort(function(a, b){ return a.name.localeCompare(b.name); });   // an unreviewed stock is listed with its cells left blank
   var n = rows.filter(function(o){ return ((book.stocks[o.code]||{}).thesis||'').trim(); }).length;
   return '<h2 id="s-thesis">Thesis</h2><p class="sub">The latest reason for holding each stock, and what would prove it wrong. '
     + n+' of '+rows.length+' written. Click a stock to open its review.</p>'
     + '<div class="scroll"><table class="thesis"><thead><tr><th>Stock</th><th>Thesis: why we own it</th><th>Sell if…</th></tr></thead><tbody>'
     + rows.map(function(o){ var r = book.stocks[o.code]||{};
       return '<tr><td class="sec"><button class="lnk nm" data-open="'+o.code+'">'+esc(o.name)+'</button><span class="code">'+esc(o.code)+' · '+esc(o.sector)+'</span></td>'
-        + '<td class="th-t">'+(r.thesis ? (r.call?callPill(r.call)+' ':'')+esc(thesisBody(r.thesis)) : '<span class="dim small">not written yet</span>')+'</td>'
+        + '<td class="th-t">'+(r.thesis ? (r.call?callPill(r.call)+' ':'')+esc(thesisBody(r.thesis)) : unreviewed(o) ? '' : '<span class="dim small">not written yet</span>')+'</td>'
         + '<td class="th-t">'+(r.kill?esc(r.kill):'')+'</td></tr>'; }).join('')
     + '</tbody></table></div>';
 }
@@ -718,10 +722,10 @@ function evBox(spec){
 function closePillar(){ var b = $('pbox'); if(!b || b.hidden) return false; b.hidden = true; b.innerHTML = '';
   if(pilLast && document.contains(pilLast)) try{ pilLast.focus({preventScroll:true}); }catch(_){} return true; }
 function scoreSec(R){
-  var list = R.rows.slice().sort(function(x, y){ var a = x.ol && num(x.ol.total) ? x.ol.total : -1, b = y.ol && num(y.ol.total) ? y.ol.total : -1; return b - a || y.val - x.val; });
+  var list = R.rows.filter(function(o){ return !unreviewed(o); }).sort(function(x, y){ var a = x.ol && num(x.ol.total) ? x.ol.total : -1, b = y.ol && num(y.ol.total) ? y.ol.total : -1; return b - a || y.val - x.val; });
   var lastRev = R.rows.map(function(o){ return o.ol && o.ol.reviewed || ''; }).sort().pop();
   var h = '<h2 id="s-score">Scorecard</h2><p class="sub">Every stock ranked by its <b>outlook</b> out of 100: what we expect from here, from our thesis and research'
-    + (lastRev?' (reviewed '+dlong(lastRev)+')':'')+'. Click a stock to see how its score is worked out.</p>';
+    + (lastRev?' (reviewed '+dlong(lastRev)+')':'')+'. Click a stock to see how its score is worked out.'+notYet(R)+'</p>';
   h += '<div class="sbgrid">' + list.map(function(o, i){ var v = o.ol && num(o.ol.total) ? o.ol.total : null, on = !!scOpen[o.code];
       return '<button class="sbt '+(v==null?'na':olTone(v))+(on?' on':'')+'" data-scx="'+o.code+'" aria-expanded="'+on+'" title="'+(on?'Hide':'Show')+' how the score is worked out">'
         + '<span class="nm"><small class="rk">'+(i+1)+'</small>'+esc(o.name)+'</span>'
@@ -757,6 +761,22 @@ function mix(R){
     + '</div><p class="sub small">Click a sector to see its companies. Figures: share of the book\'s equity · gain or loss on cost.</p></div><div class="card"><h3>Biggest gains and losses, ₹ lakh</h3><div class="bars">'
     + top.map(function(o){ return '<button class="lnk" data-open="'+o.code+'">'+esc(o.name)+'</button><span class="b '+(o.gl<0?'neg':'pos')+'" style="width:'+(Math.abs(o.gl)/gm*100).toFixed(1)+'%"></span><span class="v">'+sL(o.gl)+'</span>'; }).join('')
     + '</div></div></div>'; }
+
+/* ---------- history: stocks held and now fully sold (from the sells recorded in the book) ---------- */
+function history(R){
+  var H = Object.keys(R.P).map(function(k){ return R.P[k]; }).filter(function(p){ return p.qty<=0 && p.sQ>0; })
+    .sort(function(a, b){ return a.sD<b.sD ? 1 : a.sD>b.sD ? -1 : a.name.localeCompare(b.name); });
+  var h = '<h2 id="s-hist">History: stocks sold</h2><p class="sub">Stocks we held and have now sold in full. Average buy is the book\'s average cost; gain or loss is after the selling charges on the contract notes.</p>';
+  if(!H.length) return h + '<p class="dim small">No stock sold in full yet.</p>';
+  var tc = 0, tg = 0, tch = 0;
+  h += '<div class="scroll"><table class="sheet hist"><thead><tr><th>Stock</th><th>Sold on</th><th class="n">Units sold</th><th class="n">Avg buy ₹</th><th class="n">Avg sell ₹</th><th class="n">Bought for</th><th class="n">Sold for</th><th class="n">G/L</th><th class="n">G/L %</th></tr></thead><tbody>'
+    + H.map(function(p){ var g = p.sV - p.sC - p.sCh; tc += p.sC; tg += g; tch += p.sCh;
+      return '<tr><td class="sec"><b class="nm">'+esc(p.name)+'</b><span class="code">'+esc(p.code)+' · '+esc(p.sector||'')+'</span></td><td class="nowrap">'+dshort(p.sD)+'</td>'
+        + '<td class="n">'+IN0.format(p.sQ)+'</td><td class="n">'+px(p.sC/p.sQ)+'</td><td class="n">'+px(p.sV/p.sQ)+'</td>'
+        + '<td class="n">'+L(p.sC)+'</td><td class="n">'+L(p.sV)+'</td><td class="n">'+sL(g)+'</td><td class="n">'+spc(p.sC ? g/p.sC : null, 1)+'</td></tr>'; }).join('')
+    + '<tr class="tot"><td>Total ('+H.length+')</td><td></td><td></td><td></td><td></td><td class="n">'+L(tc)+'</td><td></td><td class="n">'+sL(tg)+'</td><td class="n">'+spc(tc ? tg/tc : null, 1)+'</td></tr>';
+  return h + '</tbody></table></div><p class="sub small">₹ figures in lakh except the average prices. Selling charges deducted: ₹'+IN0.format(tch)+'.</p>';
+}
 
 /* ---------- review drawer ---------- */
 function drawer(code, keep){
