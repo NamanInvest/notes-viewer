@@ -769,13 +769,13 @@ function history(R){
   var h = '<h2 id="s-hist">History: stocks sold</h2><p class="sub">Stocks we held and have now sold in full. Average buy is the book\'s average cost; gain or loss is after the selling charges on the contract notes.</p>';
   if(!H.length) return h + '<p class="dim small">No stock sold in full yet.</p>';
   var tc = 0, tg = 0, tch = 0;
-  h += '<div class="scroll"><table class="sheet hist"><thead><tr><th>Stock</th><th>Sold on</th><th class="n">Units sold</th><th class="n">Avg buy ₹</th><th class="n">Avg sell ₹</th><th class="n">Bought for</th><th class="n">Sold for</th><th class="n">G/L</th><th class="n">G/L %</th></tr></thead><tbody>'
+  h += '<div class="scroll"><table class="sheet hist"><thead><tr><th>Stock</th><th>Sold on</th><th class="n">Units sold</th><th class="n">Avg buy price (₹/share)</th><th class="n">Avg sell price (₹/share)</th><th class="n">Total bought for (₹ L)</th><th class="n">Total sold for (₹ L)</th><th class="n">G/L (₹ L)</th><th class="n">G/L %</th></tr></thead><tbody>'
     + H.map(function(p){ var g = p.sV - p.sC - p.sCh; tc += p.sC; tg += g; tch += p.sCh;
       return '<tr><td class="sec"><b class="nm">'+esc(p.name)+'</b><span class="code">'+esc(p.code)+' · '+esc(p.sector||'')+'</span></td><td class="nowrap">'+dshort(p.sD)+'</td>'
         + '<td class="n">'+IN0.format(p.sQ)+'</td><td class="n">'+px(p.sC/p.sQ)+'</td><td class="n">'+px(p.sV/p.sQ)+'</td>'
         + '<td class="n">'+L(p.sC)+'</td><td class="n">'+L(p.sV)+'</td><td class="n">'+sL(g)+'</td><td class="n">'+spc(p.sC ? g/p.sC : null, 1)+'</td></tr>'; }).join('')
-    + '<tr class="tot"><td>Total ('+H.length+')</td><td></td><td></td><td></td><td></td><td class="n">'+L(tc)+'</td><td></td><td class="n">'+sL(tg)+'</td><td class="n">'+spc(tc ? tg/tc : null, 1)+'</td></tr>';
-  return h + '</tbody></table></div><p class="sub small">₹ figures in lakh except the average prices. Selling charges deducted: ₹'+IN0.format(tch)+'.</p>';
+    + '<tr class="tot"><td>Total ('+H.length+')</td><td></td><td></td><td></td><td></td><td class="n">'+L(tc)+'</td><td class="n">'+L(tc+tg+tch)+'</td><td class="n">'+sL(tg)+'</td><td class="n">'+spc(tc ? tg/tc : null, 1)+'</td></tr>';
+  return h + '</tbody></table></div><p class="sub small">Total bought for = units × avg buy price; total sold for = units × avg sell price. G/L = total sold for − total bought for − selling charges (₹'+IN0.format(tch)+' in all).</p>';
 }
 
 /* ---------- review drawer ---------- */
