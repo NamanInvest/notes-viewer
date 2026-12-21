@@ -713,6 +713,7 @@ function evBox(spec){
   h += '<h3>Your position</h3><div class="cells ev-cells">'+cell('Units', IN0.format(o.qty))+cell('Avg cost', '₹'+px(o.avg))
     + cell('Today', o.dayPL!=null?sL(o.dayPL)+' <small>L</small>':'—')+cell('Gain / loss', sL(o.gl)+' <small>L</small> · '+spc(o.glp,1))+'</div>';
   if(num(o.hi) && num(o.lo)) h +='<div class="ev-rng"><span class="small dim">52-week</span>'+rangeBar(o)+'<span class="small dim">₹'+px(o.lo)+' – ₹'+px(o.hi)+'</span></div>';
+  if(spec.split('|')[0]==='res') h += preResBox(r);
   if(r.thesis) h += '<h3>Your thesis '+callPill(r.call)+'</h3><p class="small">'+esc(thesisBody(r.thesis))+'</p>';
   h += '<div class="ev-ft"><button class="btn ghost" data-pbopen="'+code+'">Open full review ›</button></div>';
   var bg = pbHost(); if(bg.hidden || !bg.innerHTML) pilLast = document.activeElement;
@@ -778,6 +779,17 @@ function history(R){
   return h + '</tbody></table></div><p class="sub small">Total bought for = units × avg buy price; total sold for = units × avg sell price. G/L = total sold for − total bought for − selling charges (₹'+IN0.format(tch)+' in all).</p>';
 }
 
+/* ---------- before results: what this quarter has to show, written before the numbers (book.stocks[code].preRes) ---------- */
+function preResBox(r){
+  var p = r && r.preRes; if(!p || !(p.checks||[]).length) return '';
+  return '<div class="prr"><h3>Before '+esc(p.q||'results')+' <span class="dim small">written '+dlong(p.asOf)+', before the numbers</span></h3>'
+    + (p.base ? '<p class="small"><b>Year-ago base:</b> '+esc(p.base)+(p.baseSrc?' <span class="dim">('+esc(p.baseSrc)+')</span>':'')+'</p>' : '')
+    + '<ol class="prr-l">'+p.checks.map(function(c){ return '<li><b>'+esc(c.t)+'.</b> '+esc(c.n||'')+(c.src?' <span class="dim small">'+esc(c.src)+'</span>':'')+'</li>'; }).join('')+'</ol>'
+    + (p.price ? '<p class="small"><b>Price going in:</b> '+esc(p.price)+'</p>' : '')
+    + (p.confirm ? '<p class="small"><span class="up">Confirms the thesis:</span> '+esc(p.confirm)+'</p>' : '')
+    + (p.breaks ? '<p class="small"><span class="down">Breaks it:</span> '+esc(p.breaks)+'</p>' : '') + '</div>';
+}
+
 /* ---------- review drawer ---------- */
 function drawer(code, keep){
   var R = rows(), o = R.rows.filter(function(x){ return x.code===code; })[0];
@@ -803,6 +815,7 @@ function drawer(code, keep){
     + '<div class="calls" role="group" aria-label="Call">'+CALLS.map(function(c){ return '<button class="sbtn call-'+c.toLowerCase()+'" data-call="'+c+'" aria-pressed="'+(r.call===c)+'">'+c.toUpperCase()+'</button>'; }).join('')+'</div>'
     + fld('Thesis: why we own it', '<textarea data-k="thesis"'+(RO?' readonly':'')+' rows="3" placeholder="What has to go right, and by when">'+esc(r.thesis||'')+'</textarea>', 1)
     + fld('Sell if… (what would prove the thesis wrong)', '<textarea data-k="kill"'+(RO?' readonly':'')+' rows="2" placeholder="e.g. two quarters of falling margins; promoter selling; price below ₹…">'+esc(r.kill||'')+'</textarea>', 1);
+  h += preResBox(r);
   var ol = o.ol || outlook(r.outlook, f);
   if(ol && ol.exit) h += '<h3>Outlook</h3><p class="small">Not scored: the thesis is broken.'+(ol.reviewed?' <span class="dim">Reviewed '+dlong(ol.reviewed)+'</span>':'')+'</p>';
   else if(ol){
