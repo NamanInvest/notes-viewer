@@ -333,3 +333,9 @@ button.pil:hover,button.pil:focus-visible{border-color:var(--accent); background
 .ev-ft{display:flex; justify-content:flex-end; margin-top:14px}
 @media (max-width:620px){ .pb-bg{padding:0} .pb.ev{min-height:100vh; border-radius:0; border:0} }
 .pb-m{table-layout:fixed} .pb-m td{overflow-wrap:anywhere} .pb-when{font-size:12px; color:var(--ink-2)}
+
+/* before-results checklist (review drawer and Results card) */
+.prr{border:1px solid var(--line,rgba(127,127,127,.25));border-radius:10px;padding:10px 14px;margin:14px 0}
+.prr h3{margin-top:2px}
+.prr-l{margin:6px 0 8px 18px;padding:0}
+.prr-l li{margin:5px 0;font-size:.92em;line-height:1.45}
