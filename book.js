@@ -730,7 +730,7 @@ function scoreSec(R){
     + (lastRev?' (reviewed '+dlong(lastRev)+')':'')+'. Click a stock to see how its score is worked out.'+notYet(R)+'</p>';
   h += '<div class="sbgrid">' + list.map(function(o, i){ var v = o.ol && num(o.ol.total) ? o.ol.total : null, on = !!scOpen[o.code];
       return '<button class="sbt '+(v==null?'na':olTone(v))+(on?' on':'')+'" data-scx="'+o.code+'" aria-expanded="'+on+'" title="'+(on?'Hide':'Show')+' how the score is worked out">'
-        + '<span class="nm"><small class="rk">'+(i+1)+'</small>'+esc(o.name)+'</span>'
+        + '<span class="nm"><small class="rk">'+(i+1)+'</small>'+esc(o.name.length>28 ? o.name.replace(/\s*\(.*\)$/, '') : o.name)+'</span>'
         + '<b class="sc">'+(v==null?'—':v)+'<i class="cv" aria-hidden="true">'+(on?'▴':'▾')+'</i></b>'
         + '<span class="mt">'+pc(o.we,1)+' of equity · '+spc(o.glp,0)+'</span></button>'
         + (on ? scBreak(o) : ''); }).join('') + '</div>';
