@@ -516,9 +516,10 @@ function sheet(R){
 /* ---------- thesis: why each stock is held (the same thesis / sell-if fields as the stock review) ---------- */
 // Display only: a thesis that already opens with "Exit:" or "Hold:" drops that word, since the EXIT/HOLD tag now leads it
 function thesisBody(t){ var s = String(t).replace(/^\s*(exit|hold)\s*:\s*/i, ''); return s.charAt(0).toUpperCase() + s.slice(1); }
-// A stock bought fresh and not yet reviewed (no call, thesis or outlook) stays out of Thesis and Scorecard until it is
+// A stock bought fresh and not yet reviewed (no call, thesis or outlook): its Thesis cells stay blank
 function unreviewed(o){ var r = book.stocks[o.code]||{}; return !r.call && !(r.thesis||'').trim() && !r.outlook; }
-function notYet(R){ var u = R.rows.filter(unreviewed); return u.length ? ' Not yet reviewed, so not listed: '+u.map(function(o){ return esc(o.name); }).join(', ')+'.' : ''; }
+function unscored(o){ var r = book.stocks[o.code]||{}; return !r.outlook; }   // no outlook worked out yet: stays out of the Scorecard
+function notYet(R){ var u = R.rows.filter(unscored); return u.length ? ' Not yet scored, so not listed: '+u.map(function(o){ return esc(o.name); }).join(', ')+'.' : ''; }
 function thesisSec(R){
   var rows = R.rows.slice().sort(function(a, b){ return a.name.localeCompare(b.name); });   // an unreviewed stock is listed with its cells left blank
   var n = rows.filter(function(o){ return ((book.stocks[o.code]||{}).thesis||'').trim(); }).length;
@@ -723,7 +724,7 @@ function evBox(spec){
 function closePillar(){ var b = $('pbox'); if(!b || b.hidden) return false; b.hidden = true; b.innerHTML = '';
   if(pilLast && document.contains(pilLast)) try{ pilLast.focus({preventScroll:true}); }catch(_){} return true; }
 function scoreSec(R){
-  var list = R.rows.filter(function(o){ return !unreviewed(o); }).sort(function(x, y){ var a = x.ol && num(x.ol.total) ? x.ol.total : -1, b = y.ol && num(y.ol.total) ? y.ol.total : -1; return b - a || y.val - x.val; });
+  var list = R.rows.filter(function(o){ return !unscored(o); }).sort(function(x, y){ var a = x.ol && num(x.ol.total) ? x.ol.total : -1, b = y.ol && num(y.ol.total) ? y.ol.total : -1; return b - a || y.val - x.val; });
   var lastRev = R.rows.map(function(o){ return o.ol && o.ol.reviewed || ''; }).sort().pop();
   var h = '<h2 id="s-score">Scorecard</h2><p class="sub">Every stock ranked by its <b>outlook</b> out of 100: what we expect from here, from our thesis and research'
     + (lastRev?' (reviewed '+dlong(lastRev)+')':'')+'. Click a stock to see how its score is worked out.'+notYet(R)+'</p>';
