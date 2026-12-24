@@ -28,7 +28,7 @@ var MATERIAL = {test: function(s){ return !!bigKind(s); }};
 function bigNews(code, F, N, t){
   var out = [], seen = {};
   ((F[code]||{}).filings||[]).forEach(function(n){ var s = (n.summary||'')+' '+(n.title||''), k;
-    if(n.date && days(t, n.date)<=3 && !ROUTINE.test(n.title||'') && (k = bigKind(s))) out.push({kind:k, text:(n.summary||n.title).replace(/''/g, "'"), url:n.url, src:'Exchange filing', date:n.date}); });
+    if(n.date && days(t, n.date)<=3 && !ROUTINE.test((n.title||'')+' '+(n.summary||'')) && (k = bigKind(s))) out.push({kind:k, text:(n.summary||n.title).replace(/''/g, "'"), url:n.url, src:'Exchange filing', date:n.date}); });
   // Press headlines are NOT used here: news sites re-post old stories and Google News then dates them today. Exchange filings carry
   // the company's own filing date, and SEBI's disclosure rule (LODR Reg. 30) makes companies file material events within a day.
   out = out.filter(function(x){ var key = x.kind+'|'+x.date; if(seen[key]) return false; seen[key] = 1; return true; });   // one per kind per day: the same story from many outlets
@@ -65,7 +65,7 @@ function staleHead(title, today){
     e = next && next - now <= 45*DAY ? next : past; }                                 // a quarter ending within 45 days is "upcoming", else the last one
   return !!e && now - e > 100*DAY;                                                    // results come within ~60 days; 100 allows late reporters
 }
-var ROUTINE =/newspaper|loss of certificate|duplicate certificate|trading window|investor meet|analyst.*meet|compliance certificate|reg\. ?74|closure of trading|copy of newspaper/i;
+var ROUTINE =/newspaper|loss of|duplicate certificate|trading window|investor meet|analyst.*meet|compliance|certificate|reg\. ?74|closure of trading|esop|esps|iepf|124\s?\(6\)|corrigendum|demateriali|scrutinizer|voting result|con\. call|general updates|submi\w*.{0,60}transcript|released transcript|audio record|registered office|find attached/i;
 
 /* ---------- helpers ---------- */
 function esc(s){ return s==null ? '' : String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -300,7 +300,8 @@ function board(R){
     if(o.res){ var dd = days(o.res, t);
       if(dd>=0 && dd<=10) watch.push({k:'Results '+(dd===0?'today':'in '+dd+' day'+(dd>1?'s':'')), ev:'res|'+o.code, h:en+' reports on '+dshort(o.res)+'.', c:'new'});
       else if(dd<0 && dd>=-5) watch.push({k:'Results just out', ev:'res|'+o.code, h:en+' reported on '+dshort(o.res)+'. Check the numbers against your thesis.', c:'new'}); }
-    var fl = ((F[o.code]||{}).filings||[]).filter(function(n){ return n.date && days(t, n.date)<=2 && !ROUTINE.test(n.title||'') && !MATERIAL.test((n.summary||'')+' '+(n.title||'')); });   // material ones are under Big news
+    var fl = ((F[o.code]||{}).filings||[]).filter(function(n){ return n.date && days(t, n.date)<=2 && !ROUTINE.test((n.title||'')+' '+(n.summary||'')) && !MATERIAL.test((n.summary||'')+' '+(n.title||'')); });   // material ones are under Big news
+    fl.sort(function(a, b){ return (b.summary?1:0) - (a.summary?1:0); });          // lead with one that says something
     if(fl.length) watch.push({k:'Filing', ev:'filing|'+o.code, h:en+': '+esc((fl[0].summary||fl[0].title||'').slice(0,110))+(fl.length>1?' <span class="dim">+'+(fl.length-1)+' more</span>':''), c:'q'});
     if(!o.call) house.push({k:'Not reviewed', code:o.code, name:o.name});
     else if(o.reviewBy && o.reviewBy<t) house.push({k:'Review due', code:o.code, name:o.name, extra:'due '+dshort(o.reviewBy)});
@@ -655,7 +656,6 @@ function pxOn(code, date){   // closing price on or before a date, from the one-
   return k<0 || !num(y.px[k]) ? null : {d:y.t[k], p:y.px[k]}; }
 /* Why it moved: one sourced answer, labelled by how well it is supported, or a plain "no credible reason found". */
 var WHYK = {reported:['add','Reason reported'], possible:['warn','Possible reason'], sector:['new','Sector move'], none:['q','No credible reason found']};
-var DULL = /newspaper|trading window|loss of|duplicate|analyst|investor meet|con\. call|compliance|certificate|iepf|124\s?\(6\)|esop|esps|allotment|corrigendum|demateriali|scrutinizer|voting result|reg\. ?74|general updates/i;
 function whyBox(m, o){
   if(!m || !m.why) return '<h3>Why it moved</h3><p class="small dim">Not checked yet. Filings and news are read every 10 minutes on weekdays, 09:20 to 19:00.</p>';
   var w = m.why, k = WHYK[w.kind] || WHYK.none, h = '<h3>Why it moved</h3><div class="ev-why '+k[0]+'"><span class="pill '+k[0]+'">'+k[1]+'</span>';
@@ -663,10 +663,10 @@ function whyBox(m, o){
   else h += '<p class="ev-big">'+(w.url?'<a href="'+esc(w.url)+'" target="_blank" rel="noopener">'+esc(w.text)+'</a>':esc(w.text))+'</p><p class="small dim">'+esc(w.src)+(w.t && w.by!=='index' && w.by!=='exchange' ? ' · '+dshort(w.t.slice(0,10))+', '+w.t.slice(11,16) : '')+'</p>'
     + (w.kind==='possible' ? '<p class="small">'+(w.theme ? 'This story is about the sector and does not name '+esc(o.name)+' in its headline.' : 'It came out close to the move, but no source we found says it was the cause.')+'</p>' : '');
   h += '</div>';
-  var fl = m.filings.filter(function(x){ return !DULL.test(x.title+' '+(x.text||'')) && x.url!==w.url; }), nw = m.news.filter(function(x){ return x.url!==w.url && !x.stale; }).slice(0,4);
+  var fl = m.filings.filter(function(x){ return !ROUTINE.test(x.title+' '+(x.text||'')) && x.url!==w.url; }), nw = m.news.filter(function(x){ return x.url!==w.url && !x.stale; }).slice(0,4);
   if(fl.length) h += '<h3>Company filings <span class="dim small">NSE</span></h3><ul class="ev-l">'+fl.map(function(x){ var late = x.when==='after the close';
       return '<li><span class="ev-t">'+evTime(x.t, m.date)+'</span> <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.sum||(x.text && x.text.length>60 ? x.text : x.title))+'</a>'+(late?'<div class="small dim">Filed after trading ended that day.</div>':'')+'</li>'; }).join('')+'</ul>';
-  if(nw.length) h += '<h3>More coverage</h3><ul class="ev-l">'+nw.map(function(x){
+  if(nw.length) h += '<h3>'+(w.kind==='none' ? 'News around that day <span class="dim small">does not explain the move</span>' : 'More coverage')+'</h3><ul class="ev-l">'+nw.map(function(x){
       return '<li><span class="ev-t">'+evTime(x.t, m.date)+'</span> <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a> <span class="dim small">'+esc(x.source||'')+'</span></li>'; }).join('')+'</ul>';
   if(m.deals && m.deals.length) h += '<h3>Large deals that day <span class="dim small">NSE, net of same-day trading</span></h3><ul class="ev-l">'+m.deals.map(function(x){
       return '<li><span class="pill '+(x.side==='BUY'?'add':'exit')+'">'+(x.side==='BUY'?'Bought':'Sold')+'</span> '+esc(x.client)+': '+IN0.format(x.qty)+' shares at ₹'+px(x.price)+'</li>'; }).join('')+'</ul>';
@@ -675,10 +675,11 @@ function whyBox(m, o){
     + '<p class="small dim">Last checked '+dshort(String(m.at||'').slice(0,10))+', '+String(m.at||'').slice(11,16)+'.</p>';
   return h; }
 /* The company's latest real news, for context: exchange filings with a summary and stories from recognised outlets, last 45 days. */
-function recentNews(code, f, skip){
-  var t = todayISO(), seen = {}, L1 = (f.filings||[]).filter(function(x){ return x.date && x.summary && days(t, x.date)<=45 && !DULL.test((x.title||'')+' '+x.summary); }).map(function(x){ return {d:x.date, t:x.summary, u:x.url, s:'Company filing'}; });
+function sameNews(a, b){ var w = function(s){ return (String(s).toLowerCase().match(/[a-z0-9]{4,}/g)||[]); }, x = w(a), y = w(b), n = x.filter(function(k){ return y.indexOf(k)>=0; }).length; return n >= 3 && n >= 0.5*Math.min(x.length, y.length); }
+function recentNews(code, f, skip, shown){
+  var t = todayISO(), kept = (shown||[]).map(function(s){ return {t:s}; }), L1 = (f.filings||[]).filter(function(x){ return x.date && x.summary && days(t, x.date)<=45 && !ROUTINE.test((x.title||'')+' '+x.summary); }).map(function(x){ return {d:x.date, t:x.summary, u:x.url, s:'Company filing'}; });
   var L2 = ((((D.news||{}).stocks||{})[code]||{}).items||[]).filter(function(x){ return x.date && days(t, x.date)<=45; }).map(function(x){ return {d:x.date, t:x.title, u:x.url, s:x.source}; });
-  var all = L1.concat(L2).filter(function(x){ if(skip[x.u] || seen[x.t]) return false; seen[x.t] = 1; return true; }).sort(function(a, b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : 0; }).slice(0,5);
+  var all = L1.concat(L2).sort(function(a, b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : 0; }).filter(function(x){ if(skip[x.u] || kept.some(function(k){ return (!k.d || days(k.d, x.d)<=3) && sameNews(k.t, x.t); })) return false; kept.push(x); return true; }).slice(0,5);
   return all.length ? '<h3>Latest company news <span class="dim small">for context, not given as the reason</span></h3><ul class="ev-l">'+all.map(function(x){
     return '<li><span class="ev-t">'+dshort(x.d)+'</span> <a href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.t)+'</a> <span class="dim small">'+esc(x.s||'')+'</span></li>'; }).join('')+'</ul>' : ''; }
 function evBox(spec){
@@ -714,14 +715,14 @@ function evBox(spec){
       + cell('1 month', spc(o.r1m,0)) + cell('3 months', spc(o.r3m,0)) + cell('1 year', spc(o.r1y,0)) + '</div>'
       + '';
   } else if(type==='filing'){
-    var fl = (f.filings||[]).filter(function(n){ return n.date && days(todayISO(), n.date)<=2 && !ROUTINE.test(n.title||''); });
+    var fl = (f.filings||[]).filter(function(n){ return n.date && days(todayISO(), n.date)<=2 && !ROUTINE.test((n.title||'')+' '+(n.summary||'')); });
     h += '<h3>New filings <span class="dim small">exchange, last 2 days</span></h3><ul class="ev-l">'+fl.map(function(x){ var bp = pxOn(code, x.date);
-      return '<li><span class="ev-t">'+dshort(x.date)+'</span> <b>'+esc(x.title)+'</b>'+(x.summary?'<div class="small">'+esc(x.summary)+'</div>':'')
+      return '<li><span class="ev-t">'+dshort(x.date)+'</span> <b>'+esc(x.summary||x.title)+'</b>'+(x.summary?'<div class="small dim">'+esc(String(x.title).replace(/^Announcement under Regulation 30 \(LODR\)-/i,''))+'</div>':'')
         + '<a class="small" href="'+esc(x.url)+'" target="_blank" rel="noopener">Filing</a>'+(bp && num(o.p) && bp.d<todayISO()?' <span class="small dim">· price since '+dshort(bp.d)+': </span>'+spc(o.p/bp.p-1,1):'')+'</li>'; }).join('')+'</ul>';
   }
 
   var skip = {}, lm = type==='move' ? lastMove(code) : null; if(lm){ if(lm.why && lm.why.url) skip[lm.why.url] = 1; lm.filings.concat(lm.news).forEach(function(x){ skip[x.url] = 1; }); }
-  if(type!=='filing') h += recentNews(code, f, skip);
+  if(type!=='filing') h += recentNews(code, f, skip, lm ? [(lm.why||{}).text||''].concat(lm.filings.map(function(x){ return x.sum||x.text||x.title; })) : []);
   var past2 = movesFor(code).filter(function(x){ return !(type==='move' && x===lastMove(code)); }).slice(0,5);
   if(past2.length) h += '<h3>Earlier big moves <span class="dim small">last 120 days</span></h3><ul class="ev-l">'+past2.map(function(x){
     return '<li><span class="ev-t">'+dshort(x.date)+'</span>'+spc(x.chg,1)+' <span class="small">'+esc(x.read)+'</span></li>'; }).join('')+'</ul>';
