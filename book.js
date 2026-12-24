@@ -294,7 +294,7 @@ function board(R){
         +(big.length>1?' <button class="lnk small" data-open="'+o.code+'">+'+(big.length-1)+' more</button>':''), c:'new', d:b0.date}); }
     var en = '<b class="evn">'+esc(o.name)+'</b>';     // Watch today items open an event card (evBox), so the name is plain text here
     if(num(o.chg) && Math.abs(o.chg)>=0.04){ var mv = lastMove(o.code);
-      watch.push({k:'Big move', ev:'move|'+o.code, h:en+' '+(o.chg>0?'up ':'down ')+pc(Math.abs(o.chg))+' today ('+sLtxt(o.dayPL)+')'+(mv && num(mv.volX)?' · volume '+mv.volX.toFixed(1)+'× normal':'')+'.', c:o.chg>0?'add':'exit'}); }
+      watch.push({k:'Big move', ev:'move|'+o.code, h:en+' '+(o.chg>0?'up ':'down ')+pc(Math.abs(o.chg))+' today ('+sLtxt(o.dayPL)+')'+'. '+(mv && mv.why ? '<span class="dim">'+esc(mv.why.kind==='none' ? 'No credible reason found.' : (mv.read.length>130 ? mv.read.slice(0,127)+'…' : mv.read))+'</span>' : ''), c:o.chg>0?'add':'exit'}); }
     if(num(o.hi) && o.p>=o.hi*0.97) watch.push({k:'Near 52-week high', ev:'hi|'+o.code, h:en+' at ₹'+px(o.p)+' vs a high of ₹'+px(o.hi)+'.', c:'add'});
     else if(num(o.lo) && o.p<=o.lo*1.03) watch.push({k:'Near 52-week low', ev:'lo|'+o.code, h:en+' at ₹'+px(o.p)+' vs a low of ₹'+px(o.lo)+'.', c:'exit'});
     if(o.res){ var dd = days(o.res, t);
@@ -653,6 +653,34 @@ function pxOn(code, date){   // closing price on or before a date, from the one-
   var y = ((D.trends||{}).stocks||{})[code]; if(!y || !y.t) return null; var k = -1;
   for(var i=0;i<y.t.length;i++){ if(y.t[i]<=date) k = i; else break; }
   return k<0 || !num(y.px[k]) ? null : {d:y.t[k], p:y.px[k]}; }
+/* Why it moved: one sourced answer, labelled by how well it is supported, or a plain "no credible reason found". */
+var WHYK = {reported:['add','Reason reported'], possible:['warn','Possible reason'], sector:['new','Sector move'], none:['q','No credible reason found']};
+var DULL = /newspaper|trading window|loss of|duplicate|analyst|investor meet|con\. call|compliance|certificate|iepf|124\s?\(6\)|esop|esps|allotment|corrigendum|demateriali|scrutinizer|voting result|reg\. ?74|general updates/i;
+function whyBox(m, o){
+  if(!m || !m.why) return '<h3>Why it moved</h3><p class="small dim">Not checked yet. Filings and news are read every 10 minutes on weekdays, 09:20 to 19:00.</p>';
+  var w = m.why, k = WHYK[w.kind] || WHYK.none, h = '<h3>Why it moved</h3><div class="ev-why '+k[0]+'"><span class="pill '+k[0]+'">'+k[1]+'</span>';
+  if(w.kind==='none') h += '<p>No filing, large deal or story from a recognised news outlet explains this move'+(m.missing && m.missing.length ? ' so far. Could not reach: '+esc(m.missing.join(', '))+'.' : '.')+'</p>';
+  else h += '<p class="ev-big">'+(w.url?'<a href="'+esc(w.url)+'" target="_blank" rel="noopener">'+esc(w.text)+'</a>':esc(w.text))+'</p><p class="small dim">'+esc(w.src)+(w.t && w.by!=='index' && w.by!=='exchange' ? ' · '+dshort(w.t.slice(0,10))+', '+w.t.slice(11,16) : '')+'</p>'
+    + (w.kind==='possible' ? '<p class="small">'+(w.theme ? 'This story is about the sector and does not name '+esc(o.name)+' in its headline.' : 'It came out close to the move, but no source we found says it was the cause.')+'</p>' : '');
+  h += '</div>';
+  var fl = m.filings.filter(function(x){ return !DULL.test(x.title+' '+(x.text||'')) && x.url!==w.url; }), nw = m.news.filter(function(x){ return x.url!==w.url && !x.stale; }).slice(0,4);
+  if(fl.length) h += '<h3>Company filings <span class="dim small">NSE</span></h3><ul class="ev-l">'+fl.map(function(x){ var late = x.when==='after the close';
+      return '<li><span class="ev-t">'+evTime(x.t, m.date)+'</span> <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.sum||(x.text && x.text.length>60 ? x.text : x.title))+'</a>'+(late?'<div class="small dim">Filed after trading ended that day.</div>':'')+'</li>'; }).join('')+'</ul>';
+  if(nw.length) h += '<h3>More coverage</h3><ul class="ev-l">'+nw.map(function(x){
+      return '<li><span class="ev-t">'+evTime(x.t, m.date)+'</span> <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a> <span class="dim small">'+esc(x.source||'')+'</span></li>'; }).join('')+'</ul>';
+  if(m.deals && m.deals.length) h += '<h3>Large deals that day <span class="dim small">NSE, net of same-day trading</span></h3><ul class="ev-l">'+m.deals.map(function(x){
+      return '<li><span class="pill '+(x.side==='BUY'?'add':'exit')+'">'+(x.side==='BUY'?'Bought':'Sold')+'</span> '+esc(x.client)+': '+IN0.format(x.qty)+' shares at ₹'+px(x.price)+'</li>'; }).join('')+'</ul>';
+  h += '<h3>How it compares</h3><div class="cells ev-cells">'+cell('Shares traded', num(m.volX)?m.volX.toFixed(1)+'× <small>its 20-day average</small>':'—')
+    + cell(m.sector?esc(m.sector.name):'Sector index', m.sector?spc(m.sector.chg,2):'—')+cell('Nifty 50', spc(m.nifty,2))+cell('Smallcap 250', spc(m.smallcap,2))+'</div>'
+    + '<p class="small dim">Last checked '+dshort(String(m.at||'').slice(0,10))+', '+String(m.at||'').slice(11,16)+'.</p>';
+  return h; }
+/* The company's latest real news, for context: exchange filings with a summary and stories from recognised outlets, last 45 days. */
+function recentNews(code, f, skip){
+  var t = todayISO(), seen = {}, L1 = (f.filings||[]).filter(function(x){ return x.date && x.summary && days(t, x.date)<=45 && !DULL.test((x.title||'')+' '+x.summary); }).map(function(x){ return {d:x.date, t:x.summary, u:x.url, s:'Company filing'}; });
+  var L2 = ((((D.news||{}).stocks||{})[code]||{}).items||[]).filter(function(x){ return x.date && days(t, x.date)<=45; }).map(function(x){ return {d:x.date, t:x.title, u:x.url, s:x.source}; });
+  var all = L1.concat(L2).filter(function(x){ if(skip[x.u] || seen[x.t]) return false; seen[x.t] = 1; return true; }).sort(function(a, b){ return a.d<b.d ? 1 : a.d>b.d ? -1 : 0; }).slice(0,5);
+  return all.length ? '<h3>Latest company news <span class="dim small">for context, not given as the reason</span></h3><ul class="ev-l">'+all.map(function(x){
+    return '<li><span class="ev-t">'+dshort(x.d)+'</span> <a href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.t)+'</a> <span class="dim small">'+esc(x.s||'')+'</span></li>'; }).join('')+'</ul>' : ''; }
 function evBox(spec){
   var a = spec.split('|'), type = a[0], code = a[1], R = rows(), o = R.rows.filter(function(x){ return x.code===code; })[0]; if(!o) return;
   var q = live[code] || {}, f = ((D.fundamentals||{}).stocks||{})[code] || {}, r = rec(code), m = M()[code] || {};
@@ -667,23 +695,7 @@ function evBox(spec){
     +' · day ₹'+px(q.low)+' – ₹'+px(q.high)+(num(q.prev)?' · previous close ₹'+px(q.prev)+' (dashed)':'')+'</div></div>';
 
   if(type==='move'){
-    var mv = lastMove(code);
-    h += '<h3>Why it moved</h3>';
-    if(!mv) h += '<p class="small dim">No evidence gathered yet for this move. The laptop checks filings, news, deals and volume every 10 minutes on weekdays (09:20–19:00).</p>';
-    else {
-      h += '<p class="ev-read">'+esc(mv.read)+'</p><div class="cells ev-cells">'
-        + cell('Volume', num(mv.volX)?mv.volX.toFixed(1)+'× <small>normal</small>':'—')
-        + cell(mv.sector?esc(mv.sector.name):'Sector index', mv.sector?spc(mv.sector.chg,2):'—') + cell('Nifty 50', spc(mv.nifty,2)) + cell('Smallcap 250', spc(mv.smallcap,2)) + '</div>';
-      if(mv.filings.length) h += '<h3>Company filings <span class="dim small">NSE, since the previous close</span></h3><ul class="ev-l">'+mv.filings.map(function(x){
-          return '<li><span class="ev-t">'+evTime(x.t, mv.date)+'</span><span class="pill '+(WHEN[x.when]||'q')+'">'+esc(x.when)+'</span> <b>'+esc(x.title)+'</b>'
-            + (x.text?'<div class="small">'+esc(x.text)+'</div>':'')+(x.url?'<a class="small" href="'+esc(x.url)+'" target="_blank" rel="noopener">Filing (PDF)</a>':'')+'</li>'; }).join('')+'</ul>';
-      if(mv.news.length) h += '<h3>Press reports <span class="dim small">last two days; press, not the company</span></h3><ul class="ev-l">'+mv.news.map(function(x){
-          return '<li><span class="ev-t">'+evTime(x.t, mv.date)+'</span><span class="pill '+(WHEN[x.when]||'q')+'">'+esc(x.when||'')+'</span> <a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a> <span class="dim small">'+esc(x.source||'')+'</span></li>'; }).join('')+'</ul>';
-      if(mv.deals && mv.deals.length) h += '<h3>Bulk and block deals <span class="dim small">NSE</span></h3><ul class="ev-l">'+mv.deals.map(function(x){
-          return '<li><span class="pill '+(x.side==='BUY'?'add':'exit')+'">'+esc(x.kind)+' '+esc(String(x.side||'').toLowerCase())+'</span> '+esc(x.client)+': '+IN0.format(x.qty)+' shares at ₹'+px(x.price)+'</li>'; }).join('')+'</ul>';
-      if(!mv.filings.length && !mv.news.length && !(mv.deals||[]).length) h += '<p class="small dim">No filing, press report or deal found for this day.</p>';
-      h += '<p class="small dim">Checked '+esc(String(mv.at||'').replace('T',' ').slice(0,16))+(mv.missing?' · could not reach: '+esc(mv.missing.join(', ')):'')+'. Sources: NSE filings and deals, Google News, Yahoo. A cause is named only where a dated source shows it; "likely" marks a reading.</p>';
-    }
+    h += whyBox(lastMove(code), o);
   } else if(type==='res'){
     var cal = ((D.calendar||{}).stocks||{})[code] || {}, rd = cal.date || o.res, past = rd && rd<=todayISO();
     h += '<h3>Results '+(past?'out on ':'due on ')+dlong(rd)+'</h3>';
@@ -700,7 +712,7 @@ function evBox(spec){
     h += '<h3>'+(type==='hi'?'Close to its 52-week high':'Close to its 52-week low')+'</h3><div class="cells ev-cells">'
       + cell(type==='hi'?'From the high':'From the low', spc(gap,1)) + cell('vs 200-day avg', spc(m.vs200,0)) + cell('RSI', num(m.rsi)?Math.round(m.rsi):'—')
       + cell('1 month', spc(o.r1m,0)) + cell('3 months', spc(o.r3m,0)) + cell('1 year', spc(o.r1y,0)) + '</div>'
-      + '<p class="small dim">RSI above 70 is often read as stretched, below 30 as oversold; it is a gauge, not a signal.</p>';
+      + '';
   } else if(type==='filing'){
     var fl = (f.filings||[]).filter(function(n){ return n.date && days(todayISO(), n.date)<=2 && !ROUTINE.test(n.title||''); });
     h += '<h3>New filings <span class="dim small">exchange, last 2 days</span></h3><ul class="ev-l">'+fl.map(function(x){ var bp = pxOn(code, x.date);
@@ -708,6 +720,8 @@ function evBox(spec){
         + '<a class="small" href="'+esc(x.url)+'" target="_blank" rel="noopener">Filing</a>'+(bp && num(o.p) && bp.d<todayISO()?' <span class="small dim">· price since '+dshort(bp.d)+': </span>'+spc(o.p/bp.p-1,1):'')+'</li>'; }).join('')+'</ul>';
   }
 
+  var skip = {}, lm = type==='move' ? lastMove(code) : null; if(lm){ if(lm.why && lm.why.url) skip[lm.why.url] = 1; lm.filings.concat(lm.news).forEach(function(x){ skip[x.url] = 1; }); }
+  if(type!=='filing') h += recentNews(code, f, skip);
   var past2 = movesFor(code).filter(function(x){ return !(type==='move' && x===lastMove(code)); }).slice(0,5);
   if(past2.length) h += '<h3>Earlier big moves <span class="dim small">last 120 days</span></h3><ul class="ev-l">'+past2.map(function(x){
     return '<li><span class="ev-t">'+dshort(x.date)+'</span>'+spc(x.chg,1)+' <span class="small">'+esc(x.read)+'</span></li>'; }).join('')+'</ul>';
