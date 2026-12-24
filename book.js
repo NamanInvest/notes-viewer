@@ -357,7 +357,7 @@ function statusTxt(){
   if(liveErr && !liveAt) return '<span class="down">could not be fetched live</span>, showing the last close';
   if(!liveAt) return 'loading…';
   var t = liveAt.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
-  if(SNAP) return 'as of '+dshort(SNAP.at)+', '+String(SNAP.at).slice(11,16)+' (phone copy: last update from the laptop)';
+  if(SNAP) return 'as of '+dshort(SNAP.at)+', '+String(SNAP.at).slice(11,16)+' (read-only copy)';
   return marketOpen() ? '<span class="dot"></span>live, updated '+t+' (every minute while NSE is open)' : 'at the last trade (market closed), fetched '+t; }
 function tools(){
   var r = rf || {}, run = r.running;
@@ -371,7 +371,7 @@ function tools(){
   } else { m = 'Not refreshed yet'; cls = ''; }
   var dataAs = (D.market||{}).asOf, fAs = (D.fundamentals||{}).asOf;
   if(RO){ m = 'View only' + ((lr && lr.at) ? ' · refreshed '+dshort(lr.at)+', '+String(lr.at).slice(11,16) : ''); cls = 'saved'; tip = 'View-only copy: Refresh fetches the latest data; calls and notes cannot be changed here'; }
-  if(SNAP){ m = 'Phone copy · updated '+dshort(SNAP.at)+', '+String(SNAP.at).slice(11,16); cls = 'saved'; tip = 'Read-only copy uploaded by the laptop. It updates when the laptop is on; nothing can be changed or refreshed here.'; }
+  if(SNAP){ m = 'Read-only copy · updated '+dshort(SNAP.at)+', '+String(SNAP.at).slice(11,16); cls = 'saved'; tip = 'Read-only copy uploaded by the laptop. It updates when the laptop is on; nothing can be changed or refreshed here.'; }
   $('tools').innerHTML = '<span class="save '+cls+'"'+(tip?' title="'+esc(tip)+'"':'')+'>'+esc(m)+'</span>'
     + (SNAP ? '' : '<button class="btn ghost rf'+(run?' busy':'')+'" data-act="refresh" '+(run?'disabled aria-busy="true"':'')+' title="Fetch closing prices, trends, results dates and news now (company figures refresh every morning at 08:45). Last data: prices '+esc(dataAs||'—')+', company figures '+esc(fAs||'—')+'">'+icon('refresh')+(run?'Refreshing…':'Refresh')+'</button>')
     + '<button class="btn ghost" data-act="csv" title="Download the sheet for Excel">'+icon('download')+'CSV</button>'
