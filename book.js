@@ -143,15 +143,14 @@ function priceSrc(code){ return live[code] && num(live[code].price) ? 'live' : (
 function rows(){
   var P = positions(), F = (D.fundamentals||{}).stocks || {}, CAL = (D.calendar||{}).stocks || {}, base = {};
   ((D.positions||{}).stocks||[]).forEach(function(s){ base[s.code] = s; });
-  var oth = 0; others().forEach(function(o){ oth += o.qty * (price(o.code, o.statementPrice)||0); });
   var list = Object.keys(P).map(function(k){ return P[k]; }).filter(function(p){ return p.qty>0; });
   var eqv = 0; list.forEach(function(p){ p.p = price(p.code, (base[p.code]||{}).statementPrice); p.val = p.qty*(p.p||0); eqv += p.val; });
-  var icici = eqv + oth;
   var out = list.map(function(p){
     var m = M()[p.code]||{}, f = F[p.code]||{}, r = book.stocks[p.code]||{}, q = live[p.code];
     var o = {code:p.code, name:p.name, sector:p.sector||'Other', biz:p.biz||f.about||'', qty:p.qty, p:p.p, src:priceSrc(p.code),
       chg: q && num(q.chg) ? q.chg : null, avg: p.qty ? p.cost/p.qty : null, cost:p.cost, val:p.val, realised:p.realised,
-      gl: p.cost ? p.val-p.cost : null, glp: p.cost ? p.val/p.cost-1 : null, w: icici ? p.val/icici : null, we: eqv ? p.val/eqv : null,
+      gl: p.cost ? p.val-p.cost : null, glp: p.cost ? p.val/p.cost-1 : null, w: eqv ? p.val/eqv : null,   // share of the stocks in this book, so the weights add up to 100%
+     
       r1m:m.r1m, r3m:m.r3m, r1y:m.r1y, vs200:m.vs200, vs50:m.vs50, rsi:m.rsi, // 52-week range from the (split/demerger-adjusted) history, widened by today's price; Yahoo's live range is not adjusted
       hi: num(m.hi52) ? Math.max(m.hi52, p.p||0) : (q&&q.hi52), lo: num(m.lo52) ? Math.min(m.lo52, p.p||Infinity) : (q&&q.lo52),
       pe:f.pe, roce:f.roce, pg:f.profitGrowthTTM, qp:f.qProfitYoY, mcap:f.mcap, res:(CAL[p.code]||{}).date,
@@ -161,7 +160,7 @@ function rows(){
     o.sc = scorecard(o, f, o.pledge); o.score = o.sc.total;
     o.ol = outlook(r.outlook, f); o.plan = o.ol ? o.ol.plan : '';
     return o; });
-  return {rows:out, icici:icici, eq:eqv, oth:oth, P:P};
+  return {rows:out, eq:eqv, P:P};
 }
 
 /* ---------- the scorecard (0-100): six pillars on reported numbers ---------- */
@@ -277,7 +276,7 @@ function outlook(x, f){
 // Our call against the outlook: a disagreement is shown, so each keeps the other honest
 function olFlag(o){ var ol = o.ol; if(!ol || ol.exit) return '';
   if(/^Add/.test(ol.plan) && ol.total<55) return 'Outlook does not support adding';
-  if((ol.plan==='Do not average down' || ol.plan==='Hold') && ol.total>=75 && !(o.we>0.15)) return 'Outlook strong: recheck the call';   // a position already this large is held back by its size, not its outlook
+  if((ol.plan==='Do not average down' || ol.plan==='Hold') && ol.total>=75 && !(o.w>0.15)) return 'Outlook strong: recheck the call';   // a position already this large is held back by its size, not its outlook
   if(ol.checks.some(function(c){ return c.s==='hit'; }) && ol.plan==='Add now') return 'A "Sell if" condition is triggered';
   return ''; }
 
@@ -459,15 +458,14 @@ document.addEventListener('click', function(e){ if(e.target.closest('.tk-pause')
 /* ---------- live sheet ---------- */
 var COLS = [
   {k:'name', l:'Stock'}, {k:'qty', l:'Units', n:1, t:'Number of shares held'}, {k:'p', l:'Price ₹', n:1}, {k:'avg', l:'Avg cost ₹', n:1, t:'Our average buy price'}, {k:'chg', l:'Today', n:1},
-  {k:'w', l:'Weight', n:1, t:'Share of the whole ICICI account (REITs, InvITs and ETFs included)'},
+  {k:'w', l:'Weight', n:1, t:'Share of this portfolio\'s value. All the stocks add up to 100%.'},
   {k:'val', l:'Value ₹ L', g:'pos', n:1},
   {k:'gl', l:'G/L ₹ L', n:1}, {k:'glp', l:'G/L %', n:1},
   {k:'r1m', l:'1M', g:'ret', n:1}, {k:'r3m', l:'3M', g:'ret', n:1}, {k:'r1y', l:'1Y', g:'ret', n:1},
   {k:'vs200', l:'vs 200-day', g:'trend', n:1}, {k:'rng', l:'52-week range', g:'trend'}, {k:'rsi', l:'RSI', g:'trend', n:1},
   {k:'pe', l:'P/E', g:'fund', n:1}, {k:'roce', l:'ROCE', g:'fund', n:1}, {k:'pg', l:'Profit TTM', g:'fund', n:1}, {k:'qp', l:'Last Q profit', g:'fund', n:1}, {k:'res', l:'Results', g:'fund'},
-  {k:'call', l:'Call'},
-  {k:'stop', l:'Stop / target ₹', g:'plan', n:1}];
-var GRP = [['pos','Position'],['ret','Returns'],['trend','Trend'],['fund','Fundamentals'],['plan','Plan']];
+  {k:'call', l:'Call'}];
+var GRP = [['pos','Position'],['ret','Returns'],['trend','Trend'],['fund','Fundamentals']];
 function rangePos(o){ return num(o.hi) && num(o.lo) && o.hi>o.lo ? (o.p-o.lo)/(o.hi-o.lo) : null; }
 function sheet(R){
   var sectors = {}; R.rows.forEach(function(o){ sectors[o.sector] = 1; });
@@ -492,7 +490,7 @@ function sheet(R){
     + COLS.map(function(c){ var on = ui.sort===c.k;
       return '<th class="'+(c.n?'n':'')+'" data-g="'+(c.g||'')+'"'+(c.t?' title="'+esc(c.t)+'"':'')+'><button class="sort" data-sort="'+c.k+'" aria-sort="'+(on?(dir>0?'ascending':'descending'):'none')+'">'+c.l+(on?(dir>0?' ▲':' ▼'):'')+'</button></th>'; }).join('')
     + '</tr></thead><tbody>';
-  var tv = 0, tc = 0, td = 0, tw = 0;
+  var tv = 0, tc = 0, td = 0, tw = 0, top = Math.max.apply(null, R.rows.map(function(o){ return o.w||0; })) || 1;   // weight bars are drawn against the largest holding
   list.forEach(function(o){ tv += o.val; tc += o.cost||0; tw += o.w||0; if(num(o.dayPL)) td += o.dayPL; var q = live[o.code];
     h += '<tr data-open="'+o.code+'" class="'+(o.code===openCode?'on':'')+'">'
       + '<td class="sec"><button class="lnk nm" data-open="'+o.code+'">'+esc(o.name)+'</button><span class="code">'+esc(o.code)+' · '+esc(o.sector)+'</span></td>'
@@ -500,7 +498,7 @@ function sheet(R){
       + '<td class="n">'+px(o.p)+(o.src==='live'?'':'<span class="src">'+(o.src==='statement'?'statement':'last close')+'</span>')+'</td>'
       + '<td class="n">'+px(o.avg)+'</td>'
       + '<td class="n">'+spc(o.chg,2)+(q && q.intraday && q.intraday.length>3 ? spark(q.intraday, q.prev, 54, 16) : '')+'</td>'
-      + '<td class="n">'+pc(o.w,2)+'<span class="wbar" style="width:'+Math.min(60,(o.w||0)/0.02*60)+'px"></span></td>'
+      + '<td class="n">'+pc(o.w,2)+'<span class="wbar" style="width:'+((o.w||0)/top*60).toFixed(0)+'px"></span></td>'
       + '<td class="n" data-g="pos">'+L(o.val)+'</td>'
       + '<td class="n">'+sL(o.gl)+'</td><td class="n">'+spc(o.glp,1)+'</td>'
       + '<td class="n" data-g="ret">'+spc(o.r1m,0)+'</td><td class="n" data-g="ret">'+spc(o.r3m,0)+'</td><td class="n" data-g="ret">'+spc(o.r1y,0)+'</td>'
@@ -508,10 +506,9 @@ function sheet(R){
       + '<td class="n" data-g="fund">'+(num(o.pe)?o.pe.toFixed(1):'—')+'</td><td class="n" data-g="fund">'+(num(o.roce)?o.roce+'%':'—')+'</td>'
       + '<td class="n" data-g="fund">'+(num(o.pg)?spc(o.pg/100,0):'—')+'</td><td class="n" data-g="fund">'+spc(o.qp,0)+'</td>'
       + '<td data-g="fund" class="nowrap">'+(o.res?dshort(o.res):'—')+'</td>'
-      + '<td>'+(o.call?callPill(o.call)+(o.conv?' <span class="dim small">'+'●'.repeat(o.conv)+'</span>':''):'<span class="dim small">to review</span>')+'</td>'
-      + '<td class="n" data-g="plan">'+(num(o.stop)||num(o.target) ? (num(o.stop)?'<span class="down">'+px(o.stop)+'</span>':'—')+' / '+(num(o.target)?'<span class="up">'+px(o.target)+'</span>':'—') : '')+'</td></tr>'; });   // left blank until a plan is set for the stock
+      + '<td>'+(o.call?callPill(o.call)+(o.conv?' <span class="dim small">'+'●'.repeat(o.conv)+'</span>':''):'<span class="dim small">to review</span>')+'</td></tr>'; });
   h += '<tr class="tot"><td>Total ('+list.length+')</td><td></td><td></td><td></td><td class="n">'+sL(td)+'</td><td class="n">'+pc(tw,2)+'</td><td class="n" data-g="pos">'+L(tv)+'</td>'
-    + '<td class="n">'+sL(tv-tc)+'</td><td class="n">'+spc(tc?tv/tc-1:null,1)+'</td><td colspan="13"></td></tr>';
+    + '<td class="n">'+sL(tv-tc)+'</td><td class="n">'+spc(tc?tv/tc-1:null,1)+'</td><td colspan="12"></td></tr>';
   return h + '</tbody></table></div><p class="sub small">₹ figures in lakh. "last close" marks a price from the latest refresh, shown until the live quote arrives.</p>';
 }
 /* ---------- thesis: why each stock is held (the same thesis / sell-if fields as the stock review) ---------- */
@@ -747,7 +744,7 @@ function scoreSec(R){
       return '<button class="sbt '+(v==null?'na':olTone(v))+(on?' on':'')+'" data-scx="'+o.code+'" aria-expanded="'+on+'" title="'+(on?'Hide':'Show')+' how the score is worked out">'
         + '<span class="nm"><small class="rk">'+(i+1)+'</small>'+esc(o.name.length>28 ? o.name.replace(/\s*\(.*\)$/, '') : o.name)+'</span>'
         + '<b class="sc">'+(v==null?'—':v)+'<i class="cv" aria-hidden="true">'+(on?'▴':'▾')+'</i></b>'
-        + '<span class="mt">'+pc(o.we,1)+' of equity · '+spc(o.glp,0)+'</span></button>'
+        + '<span class="mt">'+pc(o.w,1)+' of equity · '+spc(o.glp,0)+'</span></button>'
         + (on ? scBreak(o) : ''); }).join('') + '</div>';
   h += '<details class="how"><summary>How the outlook is scored</summary><p>'+OPILLARS.map(function(p){ return '<b>'+p.l+'</b> ('+p.w+'): '+esc(p.t); }).join(' ')
     + '</p><p>The edge colour follows the score: green 75+, light green 60–74, amber 45–59, red under 45. Exit stocks are not scored and show —. The six-pillar track record from reported numbers is in each stock\'s panel.</p></details>';
@@ -823,7 +820,7 @@ function drawer(code, keep){
   var heg = (code==='HEG' || code==='HEGRAPHITE') ? hegBlock(R) : '';
   var h = '<div class="dh"><div><div class="dn">'+esc(o.name)+'</div><div class="code">'+esc(code)+' · '+esc(o.sector)+(num(f.mcap)?' · ₹'+IN0.format(f.mcap)+' cr market cap':'')+'</div></div>'
     + '<button class="x" data-close aria-label="Close the review">'+icon('close')+'</button></div><div class="px" id="dpx"></div>'
-    + '<div class="cells">' + cell('Holding', IN0.format(o.qty)+' sh') + cell('Value', '₹'+L(o.val)+' L') + cell('Weight', pc(o.w,2)+' <small>of ICICI</small>')
+    + '<div class="cells">' + cell('Holding', IN0.format(o.qty)+' sh') + cell('Value', '₹'+L(o.val)+' L') + cell('Weight', pc(o.w,2)+' <small>of portfolio</small>')
     + cell('Avg cost', '₹'+px(o.avg)) + cell('Gain', sL(o.gl)+' <small>L</small>') + cell('Gain %', spc(o.glp,1)) + '</div>'
     + (o.realised ? '<p class="small">Realised on trades recorded here: '+sLtxt(o.realised)+'</p>' : '')
     + (o.note ? '<p class="note">'+esc(o.note)+'</p>' : '') + heg;
@@ -1045,7 +1042,7 @@ function status(){
 }
 function csv(){
   var R = rows(), cq = function(v){ v = v==null ? '' : String(v); return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; }, p2 = function(v){ return num(v) ? (v*100).toFixed(2) : ''; };
-  var lines = [['Code','Stock','Sector','Qty','Price','Today %','Weight % ICICI','Value Rs','Avg cost','Cost Rs','G/L Rs','G/L %','1M %','3M %','1Y %','vs 200-day %','P/E','ROCE %','Track record','Grade','Outlook','Call','Conviction','Stop','Target','Review by','Thesis','Sell if'].join(',')]
+  var lines = [['Code','Stock','Sector','Qty','Price','Today %','Weight %','Value Rs','Avg cost','Cost Rs','G/L Rs','G/L %','1M %','3M %','1Y %','vs 200-day %','P/E','ROCE %','Track record','Grade','Outlook','Call','Conviction','Stop','Target','Review by','Thesis','Sell if'].join(',')]
     .concat(R.rows.map(function(o){ var r = book.stocks[o.code]||{};
       return [o.code,o.name,o.sector,o.qty,o.p,p2(o.chg),p2(o.w),Math.round(o.val),o.avg&&o.avg.toFixed(2),Math.round(o.cost||0),Math.round(o.gl||0),p2(o.glp),p2(o.r1m),p2(o.r3m),p2(o.r1y),p2(o.vs200),o.pe,o.roce,o.score,o.sc&&o.sc.grade,o.ol&&o.ol.total,o.call&&o.call.toUpperCase(),o.conv,o.stop,o.target,r.reviewBy,r.thesis,r.kill].map(cq).join(','); }));
   dl('icici-live-book-'+todayISO()+'.csv', lines.join('\r\n')); }
