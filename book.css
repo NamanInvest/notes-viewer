@@ -148,7 +148,7 @@ tr.tot td{font-weight:600; border-top:1px solid var(--rule); background:var(--ru
 .rng{position:relative; display:inline-block; width:70px; height:6px; border-radius:3px; background:linear-gradient(90deg,var(--down-soft),var(--rule-2),var(--up-soft)); vertical-align:middle}
 .rng i{position:absolute; top:-3px; width:3px; height:12px; margin-left:-1px; border-radius:1px; background:var(--ink)}
 table[data-hide~="pos"] [data-g="pos"], table[data-hide~="ret"] [data-g="ret"], table[data-hide~="trend"] [data-g="trend"],
-table[data-hide~="fund"] [data-g="fund"], table[data-hide~="plan"] [data-g="plan"]{display:none}
+table[data-hide~="fund"] [data-g="fund"]{display:none}
 
 /* sector mix */
 .mix{display:grid; grid-template-columns:1fr 1fr; gap:10px}
